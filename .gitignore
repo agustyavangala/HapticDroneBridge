@@ -43,6 +43,9 @@
 [Bb]uild-*/
 cmake-build-*/
 
+# Downloaded dependencies
+[Ee]xternal/
+
 # CMake generated files
 CMakeFiles/
 CMakeCache.txt

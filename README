@@ -1,0 +1,53 @@
+# MAVSDK + CHAI3D Haptic–Pixhawk 6X Bridge
+
+This project provides a C++ application (`src/HapticDroneBridge.cpp`) built with CMake on Windows 11 that bridges a haptic device (**CHAI3D**) with a **Pixhawk 6X** flight controller over **MAVLink** (**MAVSDK**) in both directions—translating haptic input into drone commands/setpoints while forwarding telemetry and state feedback from the vehicle back to the haptic interface.
+
+A helper script (`setupdeps.py`) automates checking prerequisites, cloning/updating **MAVSDK** and **CHAI3D**, and building the dependencies (configuring MAVSDK with `-DBUILD_WITHOUT_CURL=ON`). Run this setup through the `setupDev` build task.
+
+---
+
+## Architecture & Bidirectional Bridge Overview
+
+* **Haptic Interface -> Pixhawk 6X (via MAVSDK / MAVLink):** Reads position, force, or control input from the CHAI3D haptic device loop and maps those values to MAVSDK commands or setpoints sent over MAVLink to the Pixhawk 6X.
+* **Pixhawk 6X -> Haptic Interface (via MAVSDK / MAVLink):** Subscribes to telemetry and status streams from the Pixhawk 6X through MAVSDK and feeds state or force/guidance feedback back into the CHAI3D environment.
+* **Project Layout:**
+  * `CMakeLists.txt`: Top-level CMake configuration linking the application (`src/HapticDroneBridge.cpp`) with CHAI3D and MAVSDK.
+  * `src/HapticDroneBridge.cpp`: Application entry point and bridge logic.
+  * `setupdeps.py`: Python script that checks tools and clones/builds dependencies into `external/`.
+  * `external/`: Git-ignored directory holding cloned repositories (`MAVSDK`, `chai3d`), build directories, and MAVSDK's install prefix (`MAVSDK-install`).
+  * `.gitignore`: Keeps `external/`, build outputs (`build/`, `out/`), and local IDE/build artifacts out of version control.
+
+---
+
+## Prerequisites (Windows 11)
+
+Before configuring and building the project on Windows 11, make sure you have the following installed:
+
+* **Windows 11 (`x64`)** and **Visual Studio** (or **Visual Studio Build Tools**) with the **Desktop development with C++** workload (MSVC `x64` compiler tools and Windows SDK).
+* **Git for Windows** (`git` available in `PATH`, with recursive submodule support).
+* **CMake** (`cmake` available in `PATH`, installable via `winget install -e --id Kitware.CMake` or Visual Studio's C++ CMake tools).
+* **Python 3** (`python` available in `PATH`) to run `setupdeps.py`; Python must be preinstalled on the build system for `setupDev`.
+* **Visual Studio Code** with the **CMake Tools** extension (and C/C++ extension) if building and debugging inside VS Code.
+* **Hardware / Connection:** A compatible haptic device supported by CHAI3D and a link to your Pixhawk 6X (such as USB/serial or UDP/MAVLink connection configured in your application).
+
+---
+
+## How the Dependency Script (`setupdeps.py`) Works
+
+`setupdeps.py` uses Python's standard library to automate dependency setup from the project root:
+
+1. **Tool & Toolchain Checks:** Checks `PATH` for `git`, `cmake`, and Python, and checks for Visual Studio C++ (MSVC) tools (using `vswhere.exe` when available, or falling back to compiler detection). If required tools are missing, it reports what to install and exits cleanly instead of failing mid-build.
+2. **Clones & Updates Repositories Recursively:** Clones `https://github.com/mavlink/MAVSDK.git` into `external/MAVSDK` and `https://github.com/chai3d/chai3d.git` into `external/chai3d` with `--recursive`. If a repository already exists, it runs `git submodule update --init --recursive` to keep submodules synced.
+3. **Builds & Installs MAVSDK Without cURL:** Configures MAVSDK's C++ sources from `external/MAVSDK/cpp` into `external/MAVSDK-build` with `-DCMAKE_INSTALL_PREFIX=external/MAVSDK-install`, `-DBUILD_WITHOUT_CURL=ON` (avoiding Windows cURL/SSL issues), and `-A x64` on Windows, then builds and runs the `install` target for the chosen `--config` (`Release` or `Debug`).
+4. **Builds CHAI3D:** Configures `external/chai3d` into `external/chai3d-build` (with `-A x64` on Windows) and builds it for the chosen `--config`.
+
+---
+
+## How to Use It
+
+### 1. Run `setupDev`
+
+Open PowerShell or VS Code's integrated terminal in the project root folder and run:
+
+```powershell
+python .\setupdeps.py --config Release
